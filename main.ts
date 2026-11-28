@@ -34,9 +34,19 @@ if (!info.isFile() || info.size !== EXPECTED_BYTES) {
     `entry image ${ENTRY_FILE} is ${info.size} bytes, expected ${EXPECTED_BYTES}`,
   );
 }
-const head = readFileSync(source).subarray(0, PNG_SIGNATURE.length);
-if (!head.equals(PNG_SIGNATURE)) {
+const bytes = readFileSync(source);
+if (!bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
   throw new Error(`entry image ${ENTRY_FILE} is not a whole PNG file`);
+}
+// The IHDR chunk follows the 8-byte signature: 4-byte length, "IHDR",
+// then width and height as big-endian uint32. The gate allows at most
+// 1024x1024, and this entry is drawn at exactly that size.
+const width = bytes.readUInt32BE(16);
+const height = bytes.readUInt32BE(20);
+if (width !== 1024 || height !== 1024) {
+  throw new Error(
+    `entry image ${ENTRY_FILE} is ${width}x${height}, expected 1024x1024`,
+  );
 }
 
 mkdirSync(OUT_DIR, { recursive: true });
